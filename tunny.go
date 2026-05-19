@@ -24,7 +24,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -71,14 +70,18 @@ type closureWorker struct {
 }
 
 func (w *closureWorker) Process(payload interface{}) interface{} {
-	return w.processor(payload)
+	_ = "STUB: not implemented"
+	return nil
 }
 
-func (w *closureWorker) BlockUntilReady() {}
-func (w *closureWorker) Interrupt()       {}
-func (w *closureWorker) Terminate()       {}
+func (w *closureWorker) BlockUntilReady() { _ = "STUB: not implemented"; return }
+func (w *closureWorker) Interrupt()       { _ = "STUB: not implemented"; return }
+func (w *closureWorker) Terminate() {
+	_ = "STUB: not implemented"
 
-//------------------------------------------------------------------------------
+	// ------------------------------------------------------------------------------
+	return
+}
 
 // callbackWorker is a minimal Worker implementation that attempts to cast
 // each job into func() and either calls it if successful or returns
@@ -86,19 +89,18 @@ func (w *closureWorker) Terminate()       {}
 type callbackWorker struct{}
 
 func (w *callbackWorker) Process(payload interface{}) interface{} {
-	f, ok := payload.(func())
-	if !ok {
-		return ErrJobNotFunc
-	}
-	f()
+	_ = "STUB: not implemented"
 	return nil
 }
 
-func (w *callbackWorker) BlockUntilReady() {}
-func (w *callbackWorker) Interrupt()       {}
-func (w *callbackWorker) Terminate()       {}
+func (w *callbackWorker) BlockUntilReady() { _ = "STUB: not implemented"; return }
+func (w *callbackWorker) Interrupt()       { _ = "STUB: not implemented"; return }
+func (w *callbackWorker) Terminate() {
+	_ = "STUB: not implemented"
 
-//------------------------------------------------------------------------------
+	// ------------------------------------------------------------------------------
+	return
+}
 
 // Pool is a struct that manages a collection of workers, each with their own
 // goroutine. The Pool can initialize, expand, compress and close the workers,
@@ -117,57 +119,22 @@ type Pool struct {
 // provide a constructor function that creates new Worker types and when you
 // change the size of the pool the constructor will be called to create each new
 // Worker.
-func New(n int, ctor func() Worker) *Pool {
-	p := &Pool{
-		ctor:    ctor,
-		reqChan: make(chan workRequest),
-	}
-	p.SetSize(n)
-
-	return p
-}
+func New(n int, ctor func() Worker) *Pool { _ = "STUB: not implemented"; return nil }
 
 // NewFunc creates a new Pool of workers where each worker will process using
 // the provided func.
-func NewFunc(n int, f func(interface{}) interface{}) *Pool {
-	return New(n, func() Worker {
-		return &closureWorker{
-			processor: f,
-		}
-	})
-}
+func NewFunc(n int, f func(interface{}) interface{}) *Pool { _ = "STUB: not implemented"; return nil }
 
 // NewCallback creates a new Pool of workers where workers cast the job payload
 // into a func() and runs it, or returns ErrNotFunc if the cast failed.
-func NewCallback(n int) *Pool {
-	return New(n, func() Worker {
-		return &callbackWorker{}
-	})
-}
+func NewCallback(n int) *Pool { _ = "STUB: not implemented"; return nil }
 
 //------------------------------------------------------------------------------
 
 // Process will use the Pool to process a payload and synchronously return the
 // result. Process can be called safely by any goroutines, but will panic if the
 // Pool has been stopped.
-func (p *Pool) Process(payload interface{}) interface{} {
-	atomic.AddInt64(&p.queuedJobs, 1)
-
-	request, open := <-p.reqChan
-	if !open {
-		panic(ErrPoolNotRunning)
-	}
-
-	request.jobChan <- payload
-
-	payload, open = <-request.retChan
-	if !open {
-		panic(ErrWorkerClosed)
-	}
-
-	atomic.AddInt64(&p.queuedJobs, -1)
-	return payload
-}
+func (p *Pool) Process(payload interface{}) interface{} { _ = "STUB: not implemented"; return nil }
 
 // ProcessTimed will use the Pool to process a payload and synchronously return
 // the result. If the timeout occurs before the job has finished the worker will
@@ -177,42 +144,8 @@ func (p *Pool) ProcessTimed(
 	payload interface{},
 	timeout time.Duration,
 ) (interface{}, error) {
-	atomic.AddInt64(&p.queuedJobs, 1)
-	defer atomic.AddInt64(&p.queuedJobs, -1)
-
-	tout := time.NewTimer(timeout)
-
-	var request workRequest
-	var open bool
-
-	select {
-	case request, open = <-p.reqChan:
-		if !open {
-			return nil, ErrPoolNotRunning
-		}
-	case <-tout.C:
-		return nil, ErrJobTimedOut
-	}
-
-	select {
-	case request.jobChan <- payload:
-	case <-tout.C:
-		request.interruptFunc()
-		return nil, ErrJobTimedOut
-	}
-
-	select {
-	case payload, open = <-request.retChan:
-		if !open {
-			return nil, ErrWorkerClosed
-		}
-	case <-tout.C:
-		request.interruptFunc()
-		return nil, ErrJobTimedOut
-	}
-
-	tout.Stop()
-	return payload, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // ProcessCtx will use the Pool to process a payload and synchronously return
@@ -220,90 +153,30 @@ func (p *Pool) ProcessTimed(
 // be interrupted and ErrJobTimedOut will be returned. ProcessCtx can be
 // called safely by any goroutines.
 func (p *Pool) ProcessCtx(ctx context.Context, payload interface{}) (interface{}, error) {
-	atomic.AddInt64(&p.queuedJobs, 1)
-	defer atomic.AddInt64(&p.queuedJobs, -1)
-
-	var request workRequest
-	var open bool
-
-	select {
-	case request, open = <-p.reqChan:
-		if !open {
-			return nil, ErrPoolNotRunning
-		}
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-
-	select {
-	case request.jobChan <- payload:
-	case <-ctx.Done():
-		request.interruptFunc()
-		return nil, ctx.Err()
-	}
-
-	select {
-	case payload, open = <-request.retChan:
-		if !open {
-			return nil, ErrWorkerClosed
-		}
-	case <-ctx.Done():
-		request.interruptFunc()
-		return nil, ctx.Err()
-	}
-
-	return payload, nil
+	_ = "STUB: not implemented"
+	return nil, nil
 }
 
 // QueueLength returns the current count of pending queued jobs.
-func (p *Pool) QueueLength() int64 {
-	return atomic.LoadInt64(&p.queuedJobs)
-}
+func (p *Pool) QueueLength() int64 { _ = "STUB: not implemented"; return 0 }
 
 // SetSize changes the total number of workers in the Pool. This can be called
 // by any goroutine at any time unless the Pool has been stopped, in which case
 // a panic will occur.
-func (p *Pool) SetSize(n int) {
-	p.workerMut.Lock()
-	defer p.workerMut.Unlock()
+func (p *Pool) SetSize(n int) { _ = "STUB: not implemented"; return }
 
-	lWorkers := len(p.workers)
-	if lWorkers == n {
-		return
-	}
+// Add extra workers if N > len(workers)
 
-	// Add extra workers if N > len(workers)
-	for i := lWorkers; i < n; i++ {
-		p.workers = append(p.workers, newWorkerWrapper(p.reqChan, p.ctor()))
-	}
+// Asynchronously stop all workers > N
 
-	// Asynchronously stop all workers > N
-	for i := n; i < lWorkers; i++ {
-		p.workers[i].stop()
-	}
+// Synchronously wait for all workers > N to stop
 
-	// Synchronously wait for all workers > N to stop
-	for i := n; i < lWorkers; i++ {
-		p.workers[i].join()
-		p.workers[i] = nil
-	}
-
-	// Remove stopped workers from slice
-	p.workers = p.workers[:n]
-}
+// Remove stopped workers from slice
 
 // GetSize returns the current size of the pool.
-func (p *Pool) GetSize() int {
-	p.workerMut.Lock()
-	defer p.workerMut.Unlock()
-
-	return len(p.workers)
-}
+func (p *Pool) GetSize() int { _ = "STUB: not implemented"; return 0 }
 
 // Close will terminate all workers and close the job channel of this Pool.
-func (p *Pool) Close() {
-	p.SetSize(0)
-	close(p.reqChan)
-}
+func (p *Pool) Close() { _ = "STUB: not implemented"; return }
 
 //------------------------------------------------------------------------------
